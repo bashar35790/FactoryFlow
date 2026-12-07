@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { ControlPanel } from "@/components/ControlPanel";
 import { IntersectionCanvas } from "@/components/IntersectionCanvas";
 import { JunctionHeader } from "@/components/JunctionHeader";
 import { useJunctionStream } from "@/hooks/useJunctionStream";
@@ -85,6 +86,8 @@ export function OperatorConsole() {
       />
 
       <IntersectionCanvas snapshot={snapshot} loading={loadingJunctions} />
+
+      <ControlPanel snapshot={snapshot} />
     </main>
   );
 }
