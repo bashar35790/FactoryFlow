@@ -201,6 +201,13 @@ export const DIRECTIONS: readonly Direction[] = [
   "WEST",
 ];
 
+export const VEHICLE_TYPES: readonly VehicleType[] = [
+  "EMERGENCY",
+  "TRUCK",
+  "FORKLIFT",
+  "EMPLOYEE_VEHICLE",
+];
+
 export const CORRIDORS: readonly Corridor[] = ["NORTH_SOUTH", "EAST_WEST"];
 
 export const directionToCorridor: Readonly<Record<Direction, Corridor>> = {
