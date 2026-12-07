@@ -237,6 +237,27 @@ export class JunctionRepository {
 
     return rows.map((row) => mapJunctionRow(row));
   }
+
+  /** All unacknowledged commands, oldest first (startup recovery needs every one). */
+  async listPendingControllerCommands(
+    junctionId: string,
+  ): Promise<ControllerCommandRecord[]> {
+    const rows = await this.client.controllerCommand.findMany({
+      where: { junction_id: junctionId, status: "PENDING" },
+      orderBy: { issued_at: "asc" },
+    });
+
+    return rows.map((row) => mapControllerCommandRow(row));
+  }
+
+  async getControllerCommand(
+    commandId: string,
+  ): Promise<ControllerCommandRecord | null> {
+    const row = await this.client.controllerCommand.findUnique({
+      where: { command_id: commandId },
+    });
+    return row ? mapControllerCommandRow(row) : null;
+  }
   async saveTransitionResult(
     input: SaveTransitionResultInput,
   ): Promise<JunctionSnapshot> {
