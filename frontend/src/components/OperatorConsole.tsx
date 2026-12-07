@@ -1,7 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { AuditLogTable } from "@/components/AuditLogTable";
 import { ControlPanel } from "@/components/ControlPanel";
+import { CreateJunctionForm } from "@/components/CreateJunctionForm";
 import { IntersectionCanvas } from "@/components/IntersectionCanvas";
 import { JunctionHeader } from "@/components/JunctionHeader";
 import { useJunctionStream } from "@/hooks/useJunctionStream";
@@ -13,6 +15,7 @@ export function OperatorConsole() {
   const [selectedJunctionId, setSelectedJunctionId] = useState<string | null>(null);
   const [loadingJunctions, setLoadingJunctions] = useState(true);
   const [listError, setListError] = useState<string | null>(null);
+  const [showCreateForm, setShowCreateForm] = useState(false);
 
   const loadJunctions = useCallback(async () => {
     setLoadingJunctions(true);
@@ -47,6 +50,7 @@ export function OperatorConsole() {
     snapshot,
     connectionState,
     errorBanner: streamError,
+    liveAuditEvents,
     reconnect,
   } = useJunctionStream(selectedJunctionId);
 
@@ -69,6 +73,14 @@ export function OperatorConsole() {
     reconnect();
   }, [loadJunctions, reconnect]);
 
+  const handleJunctionCreated = useCallback((created: JunctionSnapshot) => {
+    setJunctions((prev) =>
+      prev.some((item) => item.id === created.id) ? prev : [...prev, created],
+    );
+    setSelectedJunctionId(created.id);
+    setShowCreateForm(false);
+  }, []);
+
   const effectiveConnectionState =
     listError !== null && junctions.length === 0 ? "OFFLINE" : connectionState;
   const combinedBanner = listError ?? streamError;
@@ -83,11 +95,25 @@ export function OperatorConsole() {
         errorBanner={combinedBanner}
         onReconnect={handleReconnect}
         loadingJunctions={loadingJunctions}
+        showCreateForm={showCreateForm}
+        onToggleCreateForm={() => setShowCreateForm((v) => !v)}
       />
+
+      {showCreateForm && (
+        <CreateJunctionForm
+          onCreated={handleJunctionCreated}
+          onCancel={() => setShowCreateForm(false)}
+        />
+      )}
 
       <IntersectionCanvas snapshot={snapshot} loading={loadingJunctions} />
 
       <ControlPanel snapshot={snapshot} />
+
+      <AuditLogTable
+        junctionId={selectedJunctionId}
+        liveAuditEvents={liveAuditEvents}
+      />
     </main>
   );
 }

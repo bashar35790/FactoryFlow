@@ -10,11 +10,16 @@ import type {
 
 export type ConnectionState = "CONNECTING" | "CONNECTED" | "RECONNECTING" | "OFFLINE";
 
+export interface LiveAuditItem {
+  uid: number;
+  audit: AuditEntry;
+}
+
 export interface UseJunctionStreamResult {
   snapshot: JunctionSnapshot | null;
   connectionState: ConnectionState;
   errorBanner: string | null;
-  liveAuditEvents: AuditEntry[];
+  liveAuditEvents: LiveAuditItem[];
   reconnect: () => void;
 }
 
@@ -24,10 +29,11 @@ export function useJunctionStream(
   const [snapshot, setSnapshot] = useState<JunctionSnapshot | null>(null);
   const [connectionState, setConnectionState] = useState<ConnectionState>("CONNECTING");
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
-  const [liveAuditEvents, setLiveAuditEvents] = useState<AuditEntry[]>([]);
+  const [liveAuditEvents, setLiveAuditEvents] = useState<LiveAuditItem[]>([]);
   const [reconnectNonce, setReconnectNonce] = useState(0);
 
   const errorCountRef = useRef(0);
+  const auditUidRef = useRef(0);
 
   const reconnect = useCallback(() => {
     errorCountRef.current = 0;
@@ -94,7 +100,12 @@ export function useJunctionStream(
           const parsed = JSON.parse(
             (rawEvent as MessageEvent<string>).data,
           ) as Extract<JunctionRealtimeEvent, { type: "audit_event" }>;
-          setLiveAuditEvents((prev) => [parsed.audit, ...prev].slice(0, 100));
+          auditUidRef.current += 1;
+          const item: LiveAuditItem = {
+            uid: auditUidRef.current,
+            audit: parsed.audit,
+          };
+          setLiveAuditEvents((prev) => [item, ...prev].slice(0, 100));
         } catch {
           // Ignore malformed audit event frame without dropping stream.
         }

@@ -11,6 +11,8 @@ export interface JunctionHeaderProps {
   errorBanner: string | null;
   onReconnect: () => void;
   loadingJunctions: boolean;
+  showCreateForm: boolean;
+  onToggleCreateForm: () => void;
 }
 
 const CONNECTION_LABELS: Record<ConnectionState, string> = {
@@ -28,6 +30,8 @@ export function JunctionHeader({
   errorBanner,
   onReconnect,
   loadingJunctions,
+  showCreateForm,
+  onToggleCreateForm,
 }: JunctionHeaderProps) {
   const selected = junctions.find((j) => j.id === selectedJunctionId) ?? null;
 
@@ -64,6 +68,14 @@ export function JunctionHeader({
               )}
             </select>
           </label>
+
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={onToggleCreateForm}
+          >
+            {showCreateForm ? "Hide Form" : "New Junction"}
+          </button>
 
           <span
             className={`status-pill conn-${connectionState.toLowerCase()}`}
