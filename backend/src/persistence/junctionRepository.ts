@@ -258,6 +258,30 @@ export class JunctionRepository {
     });
     return row ? mapControllerCommandRow(row) : null;
   }
+
+  async getVehicleSequenceState(
+    junctionId: string,
+    vehicleId: string,
+  ): Promise<VehicleSequenceState | null> {
+    const row = await this.client.vehicleSequenceState.findUnique({
+      where: {
+        junction_id_vehicle_id: { junction_id: junctionId, vehicle_id: vehicleId },
+      },
+    });
+
+    if (!row) {
+      return null;
+    }
+
+    return {
+      junction_id: row.junction_id,
+      vehicle_id: row.vehicle_id,
+      last_sequence_no: row.last_sequence_no,
+      is_in_queue: row.is_in_queue,
+      current_direction: row.current_direction as Direction | null,
+      updated_at: row.updated_at.getTime(),
+    };
+  }
   async saveTransitionResult(
     input: SaveTransitionResultInput,
   ): Promise<JunctionSnapshot> {

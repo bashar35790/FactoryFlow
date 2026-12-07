@@ -1,6 +1,5 @@
 import { CrashRecoveryService } from "./application/crashRecovery";
-import { JunctionActor } from "./application/junctionActor";
-import { JunctionCoordinator } from "./application/junctionCoordinator";
+import { createBackendRuntime } from "./application/runtime";
 import { initializePersistence } from "./persistence/client";
 import {
   JunctionRepository,
@@ -9,7 +8,6 @@ import {
 import { createApp } from "./transport/app";
 
 const port = Number.parseInt(process.env.PORT ?? "3001", 10);
-const app = createApp();
 
 async function main(): Promise<void> {
   await initializePersistence();
@@ -17,10 +15,13 @@ async function main(): Promise<void> {
   const repository = new JunctionRepository();
   await seedJunctionA(repository);
 
+  const runtime = createBackendRuntime({ repository });
+
   // T6.3a: reconcile any interrupted junction before accepting HTTP traffic.
-  const coordinator = new JunctionCoordinator();
-  const actor = new JunctionActor({ coordinator, store: repository });
-  const recovery = new CrashRecoveryService({ store: repository, actor });
+  const recovery = new CrashRecoveryService({
+    store: repository,
+    actor: runtime.actor,
+  });
   const recovered = await recovery.run();
 
   if (recovered.length > 0) {
@@ -30,6 +31,10 @@ async function main(): Promise<void> {
         .join(", ")}`,
     );
   }
+
+  const app = createApp({
+    junctions: runtime.junctionService,
+  });
 
   app.listen(port, () => {
     console.log(`FactoryFlow backend listening on http://localhost:${port}`);
