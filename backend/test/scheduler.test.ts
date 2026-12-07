@@ -43,7 +43,7 @@ function withQueues(
 }
 
 describe("scoreCorridor", () => {
-  it("matches the worked example from plan §7.3", () => {
+  it("matches the documented worked example", () => {
     const state = withQueues(
       [
         makeBucket("NORTH", "EMPLOYEE_VEHICLE", 1, 5_000),

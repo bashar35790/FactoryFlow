@@ -59,7 +59,7 @@ export interface SchedulerDecision {
 /* -------------------------------------------------------------------------- */
 
 /**
- * Deterministic corridor score from plan.md §7.3:
+ * Deterministic corridor score:
  *
  *   Score = QueueSize×10 + MaxPriority + min(MaxWaitSeconds×1.5, 60)
  *           + SkippedCycles×25

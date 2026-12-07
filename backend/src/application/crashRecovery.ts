@@ -27,7 +27,7 @@ export interface CrashRecoveryResult {
 }
 
 /**
- * T6.3a Basic Startup Recovery.
+ * Basic startup recovery.
  *
  * Runs before HTTP starts listening. Any junction that was mid-transition or
  * had an unacknowledged controller command is forced into a safe `DEGRADED`
@@ -39,9 +39,8 @@ export interface CrashRecoveryResult {
  * (`RECOVER_ONLINE` -> `ACK` of ALL_RED -> `RESET_DEGRADED`) and means an
  * operator can never skip straight to `RESET_DEGRADED` after a crash.
  *
- * Remaining-timer re-arming / elapsed-clearance advancement is T6.3b
- * (Roadmap B) and is intentionally not performed here. No GREEN is ever
- * granted during recovery.
+ * Remaining-timer re-arming / elapsed-clearance advancement is intentionally
+ * not performed here. No GREEN is ever granted during recovery.
  */
 export class CrashRecoveryService {
   private readonly store: CrashRecoveryStore;

@@ -1,4 +1,4 @@
-# FactoryFlow — Factory Floor Traffic & Bay Interlock System
+# FactoryFlow - Factory Floor Traffic & Bay Interlock System
 
 A safety-first traffic controller for an industrial four-way intersection. It serializes
 vehicle telemetry, arbitrates emergency and manual overrides, drives a simulated PLC, and
@@ -21,7 +21,7 @@ streams live state to an operator console.
 ### 1. Backend (port 3001)
 
 ```bash
-cd factoryFlow/backend
+cd FactoryFlow/backend
 npm install
 cp .env.example .env          # Windows: copy .env.example .env
 npx prisma migrate dev        # creates prisma/dev.db and generates the client
@@ -443,8 +443,6 @@ tested; all are documented below as explicit assumptions.
 4. Add frontend component/E2E tests (React Testing Library / Playwright).
 5. Add structured logging, metrics, and alerting for controller faults and recovery events.
 6. Add audit retention/archival and SSE `Last-Event-ID` replay.
-
----
 
 ## 7. Known Limitations
 

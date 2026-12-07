@@ -46,6 +46,8 @@ export function useJunctionStream(
     if (!junctionId) {
       setSnapshot(null);
       setLiveAuditEvents([]);
+      setConnectionState("CONNECTING");
+      setErrorBanner(null);
       return;
     }
 
@@ -54,6 +56,7 @@ export function useJunctionStream(
     let closedRetryTimer: ReturnType<typeof setTimeout> | null = null;
 
     errorCountRef.current = 0;
+    setSnapshot(null);
     setConnectionState("CONNECTING");
     setErrorBanner(null);
     setLiveAuditEvents([]);

@@ -69,8 +69,10 @@ export function AuditLogTable({
   );
   const [modeFilter, setModeFilter] = useState<"" | Mode>("");
 
-  const [rows, setRows] = useState<DisplayAuditRow[]>([]);
-  const [total, setTotal] = useState(0);
+  const [table, setTable] = useState<{
+    rows: DisplayAuditRow[];
+    total: number;
+  }>({ rows: [], total: 0 });
   const [loading, setLoading] = useState(false);
   const [errorText, setErrorText] = useState<string | null>(null);
 
@@ -79,8 +81,7 @@ export function AuditLogTable({
 
   const fetchHistory = useCallback(async () => {
     if (!junctionId) {
-      setRows([]);
-      setTotal(0);
+      setTable({ rows: [], total: 0 });
       return;
     }
 
@@ -96,13 +97,13 @@ export function AuditLogTable({
         limit: 50,
         offset: 0,
       });
-      setRows(
-        response.items.map((item) => ({
+      setTable({
+        rows: response.items.map((item) => ({
           ...item,
           rowKey: `db-${item.id}`,
         })),
-      );
-      setTotal(response.total);
+        total: response.total,
+      });
     } catch (error: unknown) {
       if (error instanceof ApiClientError) {
         setErrorText(`HTTP ${error.status} [${error.code}]: ${error.message}`);
@@ -151,8 +152,8 @@ export function AuditLogTable({
       return;
     }
 
-    setRows((prev) => {
-      const next = [...prev];
+    setTable((prev) => {
+      const next = [...prev.rows];
       let added = 0;
 
       for (const { uid, audit } of matching) {
@@ -174,10 +175,14 @@ export function AuditLogTable({
         added += 1;
       }
 
-      if (added > 0) {
-        setTotal((t) => t + added);
+      if (added === 0) {
+        return prev;
       }
-      return next.slice(0, 50);
+
+      return {
+        rows: next.slice(0, 50),
+        total: prev.total + added,
+      };
     });
   }, [
     junctionId,
@@ -199,7 +204,7 @@ export function AuditLogTable({
         <div>
           <h2>Audit &amp; Event History</h2>
           <p className="muted">
-            Showing {rows.length} of {total} immutable audit record(s)
+            Showing {table.rows.length} of {table.total} immutable audit record(s)
             {junctionId ? ` for ${junctionId}` : ""}.
           </p>
         </div>
@@ -285,9 +290,9 @@ export function AuditLogTable({
         </div>
       )}
 
-      {loading && rows.length === 0 ? (
+      {loading && table.rows.length === 0 ? (
         <p className="muted">Loading audit history...</p>
-      ) : rows.length === 0 ? (
+      ) : table.rows.length === 0 ? (
         <p className="muted">No audit events match the selected filters.</p>
       ) : (
         <div className="table-wrap">
@@ -304,7 +309,7 @@ export function AuditLogTable({
               </tr>
             </thead>
             <tbody>
-              {rows.map((row) => (
+              {table.rows.map((row) => (
                 <tr key={row.rowKey}>
                   <td className="mono-cell">
                     {new Date(row.created_at).toLocaleTimeString()}

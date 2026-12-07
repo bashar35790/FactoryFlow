@@ -34,7 +34,6 @@ import type { TelemetryOutcome } from "../domain/telemetry";
 import type { JunctionMutation } from "./junctionActor";
 import type { JunctionActor } from "./junctionActor";
 import type { ControllerService } from "./controllerService";
-import type { JunctionCoordinator } from "./junctionCoordinator";
 import type { TimerManager } from "./timerManager";
 import { JunctionNotFoundError } from "../persistence/junctionRepository";
 import type {
@@ -104,7 +103,6 @@ export interface JunctionServiceOptions {
   actor: JunctionActor;
   controller: ControllerService;
   timers: TimerManager;
-  coordinator: JunctionCoordinator;
   now?: () => EpochMs;
   onError?: (error: unknown) => void;
 }
@@ -114,7 +112,6 @@ export class JunctionService {
   private readonly actor: JunctionActor;
   private readonly controller: ControllerService;
   private readonly timers: TimerManager;
-  private readonly coordinator: JunctionCoordinator;
   private readonly now: () => EpochMs;
   private readonly onError?: (error: unknown) => void;
 
@@ -123,7 +120,6 @@ export class JunctionService {
     this.actor = options.actor;
     this.controller = options.controller;
     this.timers = options.timers;
-    this.coordinator = options.coordinator;
     this.now = options.now ?? (() => Date.now());
     this.onError = options.onError;
   }
@@ -323,8 +319,6 @@ export class JunctionService {
         const applied = await this.actor.runLocked(state.id, () => transition);
         this.syncTimers(applied.nextState);
         deferDispatch(
-          this.coordinator,
-          state.id,
           () =>
             this.controller.dispatch(
               applied.nextState,
@@ -362,8 +356,6 @@ export class JunctionService {
 
         this.syncTimers(applied.nextState);
         deferDispatch(
-          this.coordinator,
-          state.id,
           () =>
             this.controller.dispatch(
               applied.nextState,
@@ -581,8 +573,6 @@ function rejectionAudit(error: unknown): AuditEntry | null {
 }
 
 function deferDispatch(
-  coordinator: JunctionCoordinator,
-  junctionId: string,
   dispatch: () => Promise<void>,
   after: () => Promise<void>,
   onError?: (error: unknown) => void,
@@ -601,7 +591,6 @@ function deferDispatch(
         }
       }
     })();
-    void coordinator.whenIdle(junctionId);
   }, 0);
 }
 

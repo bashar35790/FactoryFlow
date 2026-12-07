@@ -84,6 +84,10 @@ export function OperatorConsole() {
   const effectiveConnectionState =
     listError !== null && junctions.length === 0 ? "OFFLINE" : connectionState;
   const combinedBanner = listError ?? streamError;
+  const streamLoading =
+    selectedJunctionId !== null &&
+    snapshot === null &&
+    connectionState === "CONNECTING";
 
   return (
     <main className="console-shell">
@@ -106,7 +110,10 @@ export function OperatorConsole() {
         />
       )}
 
-      <IntersectionCanvas snapshot={snapshot} loading={loadingJunctions} />
+      <IntersectionCanvas
+        snapshot={snapshot}
+        loading={loadingJunctions || streamLoading}
+      />
 
       <ControlPanel snapshot={snapshot} />
 

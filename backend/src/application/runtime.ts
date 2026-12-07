@@ -63,7 +63,6 @@ export function createBackendRuntime(
     actor,
     controller: controllerService,
     timers,
-    coordinator,
     now,
     onError,
   });

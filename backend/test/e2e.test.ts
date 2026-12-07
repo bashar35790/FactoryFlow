@@ -11,7 +11,7 @@ const E2E_JUNCTION_IDS = [
   "junction-e2e-restart",
 ];
 
-describe("E2E backend concurrency, fault recovery, and restart persistence (T9.1)", () => {
+describe("E2E backend concurrency, fault recovery, and restart persistence", () => {
   let cleanupClient: PrismaClient;
   let backend: BootstrappedBackend;
 

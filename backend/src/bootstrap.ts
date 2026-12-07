@@ -46,7 +46,7 @@ export async function bootstrapBackend(
     onError: options.onError,
   });
 
-  // T6.3a: reconcile any interrupted junction before accepting HTTP traffic.
+  // Reconcile any interrupted junction before accepting HTTP traffic.
   const recovery = new CrashRecoveryService({
     store: repository,
     actor: runtime.actor,
