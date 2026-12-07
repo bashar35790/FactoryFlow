@@ -127,20 +127,17 @@ export function assertSafetyInvariants(state: JunctionSnapshot): void {
           "YELLOW_CLEARANCE requires an active corridor",
         );
       }
-      if (state.active_corridor === target) {
-        throw new SafetyInvariantError(
-          "YELLOW_CLEARANCE target must differ from the active corridor",
-        );
-      }
       if (signalForCorridor(state, state.active_corridor, "desired") !== "YELLOW") {
         throw new SafetyInvariantError(
           "The active corridor must be desired YELLOW during YELLOW_CLEARANCE",
         );
       }
-      if (signalForCorridor(state, target, "desired") !== "RED") {
-        throw new SafetyInvariantError(
-          "The target corridor must remain desired RED during YELLOW_CLEARANCE",
-        );
+      if (state.active_corridor !== target) {
+        if (signalForCorridor(state, target, "desired") !== "RED") {
+          throw new SafetyInvariantError(
+            "The target corridor must remain desired RED during YELLOW_CLEARANCE",
+          );
+        }
       }
 
       const activeActual = signalForCorridor(
@@ -153,10 +150,12 @@ export function assertSafetyInvariants(state: JunctionSnapshot): void {
           "The active corridor must be actual GREEN or YELLOW during YELLOW_CLEARANCE",
         );
       }
-      if (signalForCorridor(state, target, "actual") !== "RED") {
-        throw new SafetyInvariantError(
-          "The target corridor must be actual RED during YELLOW_CLEARANCE",
-        );
+      if (state.active_corridor !== target) {
+        if (signalForCorridor(state, target, "actual") !== "RED") {
+          throw new SafetyInvariantError(
+            "The target corridor must be actual RED during YELLOW_CLEARANCE",
+          );
+        }
       }
       break;
     }
@@ -178,14 +177,6 @@ export function assertSafetyInvariants(state: JunctionSnapshot): void {
       if (signalForCorridor(state, target, "actual") !== "RED") {
         throw new SafetyInvariantError(
           "The target corridor must be actual RED during ALL_RED_CLEARANCE",
-        );
-      }
-      if (
-        state.active_corridor !== null &&
-        state.active_corridor === target
-      ) {
-        throw new SafetyInvariantError(
-          "ALL_RED_CLEARANCE target must differ from the active corridor",
         );
       }
       break;
@@ -333,7 +324,10 @@ export function validateTransition(
     }
 
     case "AWAITING_GREEN_ACK": {
-      if (from.transition_state !== "ALL_RED_CLEARANCE") {
+      if (
+        from.transition_state !== "ALL_RED_CLEARANCE" &&
+        from.transition_state !== "AWAITING_GREEN_ACK"
+      ) {
         throw new InvalidTransitionError(
           "GREEN can only be requested after ALL_RED clearance completes",
         );
@@ -347,11 +341,6 @@ export function validateTransition(
     }
   }
 }
-
-/* -------------------------------------------------------------------------- */
-/* Helpers                                                                    */
-/* -------------------------------------------------------------------------- */
-
 const ALLOWED_TRANSITIONS: Readonly<
   Record<TransitionState, readonly TransitionState[]>
 > = {

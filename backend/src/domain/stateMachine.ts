@@ -116,7 +116,7 @@ export function onYellowElapsed(
 
   validateTransition(state, nextState);
 
-  const intent = buildControllerIntent(
+  const intent = createControllerIntent(
     state,
     "RED",
     "RED",
@@ -205,7 +205,7 @@ export function onAllRedElapsed(
 
   validateTransition(state, nextState);
 
-  const intent = buildControllerIntent(
+  const intent = createControllerIntent(
     state,
     desired.ns,
     desired.ew,
@@ -353,7 +353,7 @@ function startYellowClearance(
 
   validateTransition(state, nextState);
 
-  const intent = buildControllerIntent(
+  const intent = createControllerIntent(
     state,
     desired.ns,
     desired.ew,
@@ -421,7 +421,7 @@ function startAllRedClearance(
 
   validateTransition(state, nextState);
 
-  const intent = buildControllerIntent(
+  const intent = createControllerIntent(
     state,
     "RED",
     "RED",
@@ -467,7 +467,7 @@ function noOpResult(state: JunctionSnapshot): StateMachineResult {
   };
 }
 
-function pairForCorridor(
+export function pairForCorridor(
   corridor: Corridor,
   corridorSignal: Signal,
   otherSignal: Signal,
@@ -478,7 +478,7 @@ function pairForCorridor(
   return { ns: otherSignal, ew: corridorSignal };
 }
 
-function buildControllerIntent(
+export function createControllerIntent(
   state: JunctionSnapshot,
   desiredNsSignal: Signal,
   desiredEwSignal: Signal,
