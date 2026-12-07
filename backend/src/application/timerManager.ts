@@ -6,7 +6,11 @@ import type {
 } from "../domain/types";
 import type { JunctionCoordinator } from "./junctionCoordinator";
 
-export type TimerKind = "TRANSITION" | "MANUAL_EXPIRY" | "ACK_TIMEOUT";
+export type TimerKind =
+  | "TRANSITION"
+  | "MANUAL_EXPIRY"
+  | "ACK_TIMEOUT"
+  | "DELAYED_ACK";
 
 export interface TimerDriver {
   now: () => EpochMs;

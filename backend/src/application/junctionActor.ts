@@ -79,6 +79,15 @@ export class JunctionActor {
       this.execute(junctionId, apply),
     );
   }
+  runLocked<T extends JunctionMutation>(
+    junctionId: string,
+    apply: (
+      snapshot: JunctionSnapshot,
+      now: EpochMs,
+    ) => T | Promise<T>,
+  ): Promise<T> {
+    return this.execute(junctionId, apply);
+  }
 
   private async execute<T extends JunctionMutation>(
     junctionId: string,
