@@ -225,7 +225,6 @@ export function assertSafetyInvariants(state: JunctionSnapshot): void {
 }
 
 
-dfskfamr
 export function validateTransition(
   from: JunctionSnapshot,
   to: JunctionSnapshot,
