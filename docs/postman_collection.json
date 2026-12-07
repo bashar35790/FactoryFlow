@@ -1,0 +1,576 @@
+{
+  "info": {
+    "_postman_id": "f7c1a2b3-4d5e-4f60-8a91-0b1c2d3e4f50",
+    "name": "FactoryFlow - Factory Floor Traffic & Bay Interlock API",
+    "description": "Ready-to-import examples for the FactoryFlow backend.\n\nSet `baseUrl` in the collection variables (default: http://localhost:3001). The seeded junction id is `junction-a`.\n\nCovered flows:\n- Create Junction B\n- Telemetry burst (truck N, forklift E, emergency W, clear N)\n- Manual override and RESET_DEGRADED\n- Controller simulation: ACK, NACK, OFFLINE, DELAYED_ACK, RECOVER_ONLINE\n- Audit history filters\n\nNote: the SSE stream request opens a long-lived connection; Postman shows the initial `state_snapshot` frame.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3001",
+      "type": "string"
+    },
+    {
+      "key": "junctionId",
+      "value": "junction-a",
+      "type": "string"
+    },
+    {
+      "key": "newJunctionId",
+      "value": "junction-b",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Health",
+      "item": [
+        {
+          "name": "GET /health",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/health",
+              "host": ["{{baseUrl}}"],
+              "path": ["health"]
+            },
+            "description": "Liveness probe returning 200."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Junctions",
+      "item": [
+        {
+          "name": "GET /api/junctions",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/junctions",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "junctions"]
+            },
+            "description": "List all junctions with live summary state."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/junctions/:id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/junctions/{{junctionId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "junctions", "{{junctionId}}"]
+            },
+            "description": "Full snapshot for one junction."
+          },
+          "response": []
+        },
+        {
+          "name": "POST /api/junctions (create Junction B)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('201 Created', function () { pm.response.to.have.status(201); });",
+                  "const body = pm.response.json();",
+                  "pm.collectionVariables.set('newJunctionId', body.id);",
+                  "pm.test('Junction B starts in ALL_RED', function () {",
+                  "  pm.expect(body.actual_ns_signal).to.be.oneOf(['RED', 'YELLOW']);",
+                  "  pm.expect(body.actual_ew_signal).to.be.oneOf(['RED', 'YELLOW']);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"junction-b\",\n  \"name\": \"Junction B\",\n  \"location_description\": \"Assembly Bay 2 Corridor\",\n  \"initial_corridor\": \"NORTH_SOUTH\",\n  \"yellow_duration_ms\": 5000,\n  \"all_red_duration_ms\": 2000,\n  \"ack_timeout_ms\": 3000,\n  \"manual_override_ttl_ms\": 30000,\n  \"auto_ack\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/junctions",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "junctions"]
+            },
+            "description": "Create Junction B. Returns 409 if `id` or `name` already exists."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Telemetry Burst",
+      "item": [
+        {
+          "name": "1. Truck arrives NORTH",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"event_id\": \"evt-truck-n-1\",\n  \"junction_id\": \"{{junctionId}}\",\n  \"direction\": \"NORTH\",\n  \"vehicle_id\": \"TR-201\",\n  \"vehicle_type\": \"TRUCK\",\n  \"event_type\": \"VEHICLE_ARRIVED\",\n  \"sequence_no\": 1,\n  \"timestamp\": \"2026-12-06T12:00:00.000Z\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/telemetry/events",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "telemetry", "events"]
+            },
+            "description": "Truck arrival on the north approach. Response status should be PROCESSED."
+          },
+          "response": []
+        },
+        {
+          "name": "2. Forklift arrives EAST",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"event_id\": \"evt-forklift-e-1\",\n  \"junction_id\": \"{{junctionId}}\",\n  \"direction\": \"EAST\",\n  \"vehicle_id\": \"FL-104\",\n  \"vehicle_type\": \"FORKLIFT\",\n  \"event_type\": \"VEHICLE_ARRIVED\",\n  \"sequence_no\": 1,\n  \"timestamp\": \"2026-12-06T12:00:01.000Z\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/telemetry/events",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "telemetry", "events"]
+            },
+            "description": "Forklift arrival on the east approach."
+          },
+          "response": []
+        },
+        {
+          "name": "3. Emergency arrives WEST",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"event_id\": \"evt-emergency-w-1\",\n  \"junction_id\": \"{{junctionId}}\",\n  \"direction\": \"WEST\",\n  \"vehicle_id\": \"AMB-7\",\n  \"vehicle_type\": \"EMERGENCY\",\n  \"event_type\": \"VEHICLE_ARRIVED\",\n  \"sequence_no\": 1,\n  \"timestamp\": \"2026-12-06T12:00:02.000Z\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/telemetry/events",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "telemetry", "events"]
+            },
+            "description": "Emergency arrival on the west approach. Triggers emergency preemption; response mode should become EMERGENCY."
+          },
+          "response": []
+        },
+        {
+          "name": "4. Clear NORTH (truck)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"event_id\": \"evt-truck-n-2\",\n  \"junction_id\": \"{{junctionId}}\",\n  \"direction\": \"NORTH\",\n  \"vehicle_id\": \"TR-201\",\n  \"vehicle_type\": \"TRUCK\",\n  \"event_type\": \"VEHICLE_CLEARED\",\n  \"sequence_no\": 2,\n  \"timestamp\": \"2026-12-06T12:00:05.000Z\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/telemetry/events",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "telemetry", "events"]
+            },
+            "description": "Truck clearance on the north approach (sequence 2 for the same vehicle)."
+          },
+          "response": []
+        },
+        {
+          "name": "5. Duplicate replay (idempotency)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"event_id\": \"evt-truck-n-1\",\n  \"junction_id\": \"{{junctionId}}\",\n  \"direction\": \"NORTH\",\n  \"vehicle_id\": \"TR-201\",\n  \"vehicle_type\": \"TRUCK\",\n  \"event_type\": \"VEHICLE_ARRIVED\",\n  \"sequence_no\": 1,\n  \"timestamp\": \"2026-12-06T12:00:00.000Z\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/telemetry/events",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "telemetry", "events"]
+            },
+            "description": "Replays an existing event_id. Returns 200 with status DUPLICATE_IGNORED."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Commands",
+      "item": [
+        {
+          "name": "Manual green request (EAST)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"command\": \"MANUAL_GREEN_REQUEST\",\n  \"direction\": \"EAST\",\n  \"operator_id\": \"op-1\",\n  \"reason\": \"Oversized delivery escort\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/junctions/{{junctionId}}/commands",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "junctions", "{{junctionId}}", "commands"]
+            },
+            "description": "202 on acceptance. 409 during EMERGENCY, mid-transition, or DEGRADED/FAIL_SAFE."
+          },
+          "response": []
+        },
+        {
+          "name": "Return to automatic",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"command\": \"RETURN_TO_AUTOMATIC\",\n  \"operator_id\": \"op-1\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/junctions/{{junctionId}}/commands",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "junctions", "{{junctionId}}", "commands"]
+            },
+            "description": "Ends manual mode early and returns control to the scheduler."
+          },
+          "response": []
+        },
+        {
+          "name": "Reset degraded",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"command\": \"RESET_DEGRADED\",\n  \"operator_id\": \"op-1\",\n  \"reason\": \"PLC relay verified\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/junctions/{{junctionId}}/commands",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "junctions", "{{junctionId}}", "commands"]
+            },
+            "description": "Only valid in DEGRADED/FAIL_SAFE with the controller ONLINE and actual signals ALL_RED. Otherwise 409."
+          },
+          "response": []
+        },
+        {
+          "name": "Rejected raw signal write (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"command\": \"MANUAL_GREEN_REQUEST\",\n  \"direction\": \"EAST\",\n  \"desired_ns_signal\": \"GREEN\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/junctions/{{junctionId}}/commands",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "junctions", "{{junctionId}}", "commands"]
+            },
+            "description": "Strict schema rejects raw signal keys with 400 VALIDATION_ERROR."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Controller",
+      "item": [
+        {
+          "name": "ACK",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"junction_id\": \"{{junctionId}}\",\n  \"action\": \"ACK\",\n  \"reason\": \"PLC relay engaged\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/controller/ack",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "controller", "ack"]
+            },
+            "description": "Acknowledge the latest PENDING command."
+          },
+          "response": []
+        },
+        {
+          "name": "NACK",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"junction_id\": \"{{junctionId}}\",\n  \"action\": \"NACK\",\n  \"reason\": \"Contactor fault\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/controller/ack",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "controller", "ack"]
+            },
+            "description": "Controller rejects the command; junction moves to DEGRADED/FAIL_SAFE."
+          },
+          "response": []
+        },
+        {
+          "name": "OFFLINE",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"junction_id\": \"{{junctionId}}\",\n  \"action\": \"OFFLINE\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/controller/ack",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "controller", "ack"]
+            },
+            "description": "Simulates a lost PLC connection."
+          },
+          "response": []
+        },
+        {
+          "name": "DELAYED_ACK (2000 ms)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"junction_id\": \"{{junctionId}}\",\n  \"action\": \"DELAYED_ACK\",\n  \"delay_ms\": 2000\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/controller/ack",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "controller", "ack"]
+            },
+            "description": "Non-blocking delayed acknowledgement. If delay_ms exceeds ack_timeout_ms, the timeout fires first and the late ACK is rejected."
+          },
+          "response": []
+        },
+        {
+          "name": "RECOVER_ONLINE",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"junction_id\": \"{{junctionId}}\",\n  \"action\": \"RECOVER_ONLINE\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/controller/ack",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "controller", "ack"]
+            },
+            "description": "Marks the controller ONLINE. Still requires RESET_DEGRADED before automatic scheduling resumes."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "History & Stream",
+      "item": [
+        {
+          "name": "GET history (filtered)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/junctions/{{junctionId}}/history?event_type=SIGNAL_TRANSITION&direction=NORTH_SOUTH&mode=AUTOMATIC&limit=50&offset=0",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "junctions", "{{junctionId}}", "history"],
+              "query": [
+                { "key": "event_type", "value": "SIGNAL_TRANSITION" },
+                { "key": "direction", "value": "NORTH_SOUTH" },
+                { "key": "mode", "value": "AUTOMATIC" },
+                { "key": "limit", "value": "50" },
+                { "key": "offset", "value": "0" }
+              ]
+            },
+            "description": "Filterable audit history. Remove query params to fetch the unfiltered page."
+          },
+          "response": []
+        },
+        {
+          "name": "GET stream (SSE)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "text/event-stream"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/junctions/{{junctionId}}/stream",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "junctions", "{{junctionId}}", "stream"]
+            },
+            "description": "Long-lived SSE stream: initial state_snapshot, then state_snapshot/audit_event frames and a 15s keep-alive comment."
+          },
+          "response": []
+        }
+      ]
+    }
+  ]
+}
