@@ -61,8 +61,12 @@ export function AuditLogTable({
   junctionId,
   liveAuditEvents,
 }: AuditLogTableProps) {
-  const [eventTypeFilter, setEventTypeFilter] = useState<"" | AuditEventType>("");
-  const [directionFilter, setDirectionFilter] = useState<"" | AuditDirection>("");
+  const [eventTypeFilter, setEventTypeFilter] = useState<"" | AuditEventType>(
+    "",
+  );
+  const [directionFilter, setDirectionFilter] = useState<"" | AuditDirection>(
+    "",
+  );
   const [modeFilter, setModeFilter] = useState<"" | Mode>("");
 
   const [rows, setRows] = useState<DisplayAuditRow[]>([]);
@@ -175,7 +179,13 @@ export function AuditLogTable({
       }
       return next.slice(0, 50);
     });
-  }, [junctionId, liveAuditEvents, eventTypeFilter, directionFilter, modeFilter]);
+  }, [
+    junctionId,
+    liveAuditEvents,
+    eventTypeFilter,
+    directionFilter,
+    modeFilter,
+  ]);
 
   function clearFilters() {
     setEventTypeFilter("");
@@ -303,7 +313,7 @@ export function AuditLogTable({
                     <code>{row.event_type}</code>
                   </td>
                   <td>{row.mode}</td>
-                  <td>{row.direction ?? "—"}</td>
+                  <td>{row.direction ?? "-"}</td>
                   <td>{row.actor}</td>
                   <td>{row.summary}</td>
                   <td>

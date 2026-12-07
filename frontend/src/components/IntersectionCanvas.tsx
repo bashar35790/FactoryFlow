@@ -14,14 +14,21 @@ export interface IntersectionCanvasProps {
   loading: boolean;
 }
 
-const VEHICLE_BADGES: ReadonlyArray<{ type: VehicleType; code: string; label: string }> = [
+const VEHICLE_BADGES: ReadonlyArray<{
+  type: VehicleType;
+  code: string;
+  label: string;
+}> = [
   { type: "EMERGENCY", code: "E", label: "Emergency" },
   { type: "TRUCK", code: "T", label: "Truck" },
   { type: "FORKLIFT", code: "F", label: "Forklift" },
   { type: "EMPLOYEE_VEHICLE", code: "V", label: "Employee" },
 ];
 
-export function IntersectionCanvas({ snapshot, loading }: IntersectionCanvasProps) {
+export function IntersectionCanvas({
+  snapshot,
+  loading,
+}: IntersectionCanvasProps) {
   const [nowMs, setNowMs] = useState(() => Date.now());
 
   const hasActiveCountdown =
@@ -80,11 +87,11 @@ export function IntersectionCanvas({ snapshot, loading }: IntersectionCanvasProp
     <section className="console-panel">
       <div className="panel-top">
         <div>
-          <h2>Live Intersection — {snapshot.name}</h2>
+          <h2>Live Intersection - {snapshot.name}</h2>
           <p className="muted">
             Version {snapshot.version} &middot; Auto-ACK:{" "}
-            <strong>{snapshot.auto_ack ? "ON" : "OFF"}</strong> &middot;
-            Skipped cycles NS/EW: {snapshot.ns_skipped_cycles}/
+            <strong>{snapshot.auto_ack ? "ON" : "OFF"}</strong> &middot; Skipped
+            cycles NS/EW: {snapshot.ns_skipped_cycles}/
             {snapshot.ew_skipped_cycles}
           </p>
         </div>
@@ -285,7 +292,9 @@ function DirectionBay({
               key={item.type}
               title={item.label}
               className={`veh-chip ${count > 0 ? "veh-chip-active" : ""} ${
-                item.type === "EMERGENCY" && count > 0 ? "veh-chip-emergency" : ""
+                item.type === "EMERGENCY" && count > 0
+                  ? "veh-chip-emergency"
+                  : ""
               }`}
             >
               {item.code}:{count}

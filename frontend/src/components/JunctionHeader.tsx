@@ -43,7 +43,7 @@ export function JunctionHeader({
           <p className="muted">
             Factory Floor Traffic &amp; Bay Interlock System
             {selected?.location_description
-              ? ` — ${selected.location_description}`
+              ? ` - ${selected.location_description}`
               : ""}
           </p>
         </div>
@@ -84,8 +84,13 @@ export function JunctionHeader({
             {CONNECTION_LABELS[connectionState]}
           </span>
 
-          {(connectionState === "OFFLINE" || connectionState === "RECONNECTING") && (
-            <button type="button" className="btn btn-secondary" onClick={onReconnect}>
+          {(connectionState === "OFFLINE" ||
+            connectionState === "RECONNECTING") && (
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={onReconnect}
+            >
               Reconnect
             </button>
           )}
@@ -95,7 +100,11 @@ export function JunctionHeader({
       {errorBanner && (
         <div className="error-banner" role="alert">
           <span>{errorBanner}</span>
-          <button type="button" className="btn btn-secondary" onClick={onReconnect}>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={onReconnect}
+          >
             Retry
           </button>
         </div>
