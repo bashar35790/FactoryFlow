@@ -1,8 +1,8 @@
 import type { EpochMs } from "../domain/types";
-import type { JunctionEventSink } from "./junctionEvents";
 import { ControllerService } from "./controllerService";
 import { JunctionActor } from "./junctionActor";
 import { JunctionCoordinator } from "./junctionCoordinator";
+import { JunctionEventHub } from "./junctionEventHub";
 import { JunctionService } from "./junctionService";
 import { TimerManager } from "./timerManager";
 import type { JunctionRepository } from "../persistence/junctionRepository";
@@ -10,7 +10,7 @@ import type { JunctionRepository } from "../persistence/junctionRepository";
 export interface BackendRuntimeOptions {
   repository: JunctionRepository;
   now?: () => EpochMs;
-  events?: JunctionEventSink;
+  heartbeat_ms?: number;
   onError?: (error: unknown) => void;
 }
 
@@ -20,13 +20,15 @@ export interface BackendRuntime {
   actor: JunctionActor;
   controllerService: ControllerService;
   junctionService: JunctionService;
+  events: JunctionEventHub;
 }
 
 export function createBackendRuntime(
   options: BackendRuntimeOptions,
 ): BackendRuntime {
-  const { repository, now, events, onError } = options;
+  const { repository, now, heartbeat_ms, onError } = options;
   const coordinator = new JunctionCoordinator();
+  const events = new JunctionEventHub({ heartbeat_ms, onError });
 
   const timers = new TimerManager({
     coordinator,
@@ -61,8 +63,10 @@ export function createBackendRuntime(
     actor,
     controller: controllerService,
     timers,
+    coordinator,
+    now,
     onError,
   });
 
-  return { coordinator, timers, actor, controllerService, junctionService };
+  return { coordinator, timers, actor, controllerService, junctionService, events };
 }

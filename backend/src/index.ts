@@ -34,6 +34,7 @@ async function main(): Promise<void> {
 
   const app = createApp({
     junctions: runtime.junctionService,
+    events: runtime.events,
   });
 
   app.listen(port, () => {

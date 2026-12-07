@@ -1,5 +1,6 @@
 import type {
   AuditEntry,
+  ControllerCommandRecord,
   Corridor,
   Direction,
   EpochMs,
@@ -13,20 +14,14 @@ import type {
   VehicleSequenceState,
 } from "../domain/types";
 import { DIRECTIONS } from "../domain/types";
-import {
-  ControllerConflictError,
-  onResetDegraded,
-} from "../domain/controller";
+import { ControllerConflictError, onResetDegraded } from "../domain/controller";
 import {
   ManualOverrideConflictError,
   onManualGreenRequest,
   onManualOverrideExpired,
   onReturnToAutomatic,
 } from "../domain/manual";
-import {
-  onEmergencyArrival,
-  onEmergencyCleared,
-} from "../domain/emergency";
+import { onEmergencyArrival, onEmergencyCleared } from "../domain/emergency";
 import { selectNextCorridor } from "../domain/scheduler";
 import { greenCorridor } from "../domain/safety";
 import {
@@ -39,10 +34,9 @@ import type { TelemetryOutcome } from "../domain/telemetry";
 import type { JunctionMutation } from "./junctionActor";
 import type { JunctionActor } from "./junctionActor";
 import type { ControllerService } from "./controllerService";
+import type { JunctionCoordinator } from "./junctionCoordinator";
 import type { TimerManager } from "./timerManager";
-import {
-  JunctionNotFoundError,
-} from "../persistence/junctionRepository";
+import { JunctionNotFoundError } from "../persistence/junctionRepository";
 import type {
   AuditHistoryItem,
   AuditHistoryPage,
@@ -60,7 +54,9 @@ export interface JunctionServiceStore {
     junctionId: string,
     query?: AuditHistoryQuery,
   ): Promise<AuditHistoryPage>;
-  findTelemetryByEventId(eventId: string): Promise<PersistedTelemetryEvent | null>;
+  findTelemetryByEventId(
+    eventId: string,
+  ): Promise<PersistedTelemetryEvent | null>;
   getVehicleSequenceState(
     junctionId: string,
     vehicleId: string,
@@ -108,6 +104,8 @@ export interface JunctionServiceOptions {
   actor: JunctionActor;
   controller: ControllerService;
   timers: TimerManager;
+  coordinator: JunctionCoordinator;
+  now?: () => EpochMs;
   onError?: (error: unknown) => void;
 }
 
@@ -116,6 +114,8 @@ export class JunctionService {
   private readonly actor: JunctionActor;
   private readonly controller: ControllerService;
   private readonly timers: TimerManager;
+  private readonly coordinator: JunctionCoordinator;
+  private readonly now: () => EpochMs;
   private readonly onError?: (error: unknown) => void;
 
   constructor(options: JunctionServiceOptions) {
@@ -123,6 +123,8 @@ export class JunctionService {
     this.actor = options.actor;
     this.controller = options.controller;
     this.timers = options.timers;
+    this.coordinator = options.coordinator;
+    this.now = options.now ?? (() => Date.now());
     this.onError = options.onError;
   }
 
@@ -137,7 +139,11 @@ export class JunctionService {
   async getHistory(
     junctionId: string,
     query: AuditHistoryQuery,
-  ): Promise<{ junction_id: string; total: number; items: AuditHistoryItem[] }> {
+  ): Promise<{
+    junction_id: string;
+    total: number;
+    items: AuditHistoryItem[];
+  }> {
     const snapshot = await this.store.getJunctionSnapshot(junctionId);
     if (snapshot === null) {
       throw new JunctionNotFoundError(junctionId);
@@ -147,61 +153,54 @@ export class JunctionService {
     return { junction_id: junctionId, ...page };
   }
 
-  async createJunction(
-    input: CreateJunctionInput,
-  ): Promise<JunctionSnapshot> {
+  async createJunction(input: CreateJunctionInput): Promise<JunctionSnapshot> {
     const snapshot = await this.store.createJunction(input);
     this.syncTimers(snapshot);
     return snapshot;
   }
 
-  /* ---------------------------------------------------------------------- */
-  /* Telemetry                                                              */
-  /* ---------------------------------------------------------------------- */
-
   async ingestTelemetry(event: TelemetryEvent): Promise<TelemetryIngestResult> {
-    const result = await this.actor.run(event.junction_id, async (state, now) => {
-      const existing = await this.store.findTelemetryByEventId(event.event_id);
-      const vehicleState = await this.store.getVehicleSequenceState(
-        event.junction_id,
-        event.vehicle_id,
-      );
+    const result = await this.actor.run(
+      event.junction_id,
+      async (state, now) => {
+        const existing = await this.store.findTelemetryByEventId(
+          event.event_id,
+        );
+        const vehicleState = await this.store.getVehicleSequenceState(
+          event.junction_id,
+          event.vehicle_id,
+        );
 
-      const processed = processTelemetryEvent(
-        state,
-        event,
-        existing !== null,
-        vehicleState,
-        now,
-      );
+        const processed = processTelemetryEvent(
+          state,
+          event,
+          existing !== null,
+          vehicleState,
+          now,
+        );
 
-      const telemetryEvents =
-        processed.telemetryStatus === null
-          ? []
-          : [
-              toPersistedEvent(
-                event,
-                processed.telemetryStatus,
-                now,
-              ),
-            ];
+        const telemetryEvents =
+          processed.telemetryStatus === null
+            ? []
+            : [toPersistedEvent(event, processed.telemetryStatus, now)];
 
-      let mutation: JunctionMutation = {
-        nextState: processed.nextState,
-        telemetryEvents,
-        sequenceStates:
-          processed.sequenceState === null ? [] : [processed.sequenceState],
-        auditEntries: processed.auditEntries,
-        controllerIntents: [],
-      };
+        let mutation: JunctionMutation = {
+          nextState: processed.nextState,
+          telemetryEvents,
+          sequenceStates:
+            processed.sequenceState === null ? [] : [processed.sequenceState],
+          auditEntries: processed.auditEntries,
+          controllerIntents: [],
+        };
 
-      if (processed.outcome === "PROCESSED") {
-        mutation = applyEmergencyArrivalOrClearance(mutation, event, now);
-        mutation = advanceAutomatic(mutation, now);
-      }
+        if (processed.outcome === "PROCESSED") {
+          mutation = applyEmergencyArrivalOrClearance(mutation, event, now);
+          mutation = applyAutomaticScheduler(mutation, now);
+        }
 
-      return mutation;
-    });
+        return mutation;
+      },
+    );
 
     await this.dispatchAndSync(result);
     return {
@@ -213,10 +212,6 @@ export class JunctionService {
       mode: result.nextState.mode,
     };
   }
-
-  /* ---------------------------------------------------------------------- */
-  /* Operator commands                                                      */
-  /* ---------------------------------------------------------------------- */
 
   async handleOperatorCommand(
     junctionId: string,
@@ -247,10 +242,6 @@ export class JunctionService {
       snapshot: result.nextState,
     };
   }
-
-  /* ---------------------------------------------------------------------- */
-  /* Controller responses                                                   */
-  /* ---------------------------------------------------------------------- */
 
   async handleControllerAction(
     junctionId: string,
@@ -287,10 +278,6 @@ export class JunctionService {
     };
   }
 
-  /* ---------------------------------------------------------------------- */
-  /* Internals                                                              */
-  /* ---------------------------------------------------------------------- */
-
   private async dispatchAndSync(result: JunctionMutation): Promise<void> {
     const intents = result.controllerIntents ?? [];
     if (intents.length > 0) {
@@ -303,10 +290,6 @@ export class JunctionService {
     }
   }
 
-  /**
-   * Arms the non-blocking transition and manual-expiry timers that match the
-   * persisted state. Stale timers are cancelled so only one of each kind runs.
-   */
   private syncTimers(state: JunctionSnapshot): void {
     this.syncTransitionTimer(state);
     this.syncManualExpiryTimer(state);
@@ -340,7 +323,13 @@ export class JunctionService {
         const applied = await this.actor.runLocked(state.id, () => transition);
         this.syncTimers(applied.nextState);
         deferDispatch(
-          () => this.controller.dispatch(applied.nextState, applied.controllerIntents),
+          this.coordinator,
+          state.id,
+          () =>
+            this.controller.dispatch(
+              applied.nextState,
+              applied.controllerIntents,
+            ),
           () => this.resyncTimers(state.id),
           this.onError,
         );
@@ -359,14 +348,27 @@ export class JunctionService {
       kind: "MANUAL_EXPIRY",
       deadline_at: state.manual_expires_at,
       expected_mode: "MANUAL",
-      run: async () => {
-        const applied = await this.actor.runLocked(state.id, (current, currentNow) =>
-          advanceAutomatic(onManualOverrideExpired(current, currentNow), currentNow),
+      run: async ({ snapshot, now }) => {
+        const applied = await this.actor.runLocked(
+          state.id,
+          (current, currentNow) => {
+            const expired = onManualOverrideExpired(
+              current.mode === "MANUAL" ? current : snapshot,
+              currentNow,
+            );
+            return advanceAutomatic(expired, currentNow);
+          },
         );
 
         this.syncTimers(applied.nextState);
         deferDispatch(
-          () => this.controller.dispatch(applied.nextState, applied.controllerIntents ?? []),
+          this.coordinator,
+          state.id,
+          () =>
+            this.controller.dispatch(
+              applied.nextState,
+              applied.controllerIntents ?? [],
+            ),
           () => this.resyncTimers(state.id),
           this.onError,
         );
@@ -400,10 +402,6 @@ export class JunctionService {
     }
   }
 }
-
-/* -------------------------------------------------------------------------- */
-/* Pure helpers                                                               */
-/* -------------------------------------------------------------------------- */
 
 function applyOperatorCommand(
   state: JunctionSnapshot,
@@ -469,17 +467,17 @@ function applyEmergencyArrivalOrClearance(
       ...(mutation.controllerIntents ?? []),
       ...emergency.controllerIntents,
     ],
-    auditEntries: [
-      ...(mutation.auditEntries ?? []),
-      ...emergency.auditEntries,
-    ],
+    auditEntries: [...(mutation.auditEntries ?? []), ...emergency.auditEntries],
   };
 }
 
-/**
- * Runs the deterministic scheduler when the junction is safely idle in
- * AUTOMATIC mode. Fault/manual/emergency modes deliberately skip this.
- */
+function applyAutomaticScheduler(
+  mutation: JunctionMutation,
+  now: EpochMs,
+): JunctionMutation {
+  return advanceAutomatic(mutation, now);
+}
+
 function advanceAutomatic(
   mutation: JunctionMutation,
   now: EpochMs,
@@ -527,7 +525,10 @@ function advanceAutomatic(
 }
 
 function telemetryOutcome(result: JunctionMutation): TelemetryOutcome {
-  if (result.telemetryEvents === undefined || result.telemetryEvents.length === 0) {
+  if (
+    result.telemetryEvents === undefined ||
+    result.telemetryEvents.length === 0
+  ) {
     return "DUPLICATE_IGNORED";
   }
 
@@ -579,12 +580,9 @@ function rejectionAudit(error: unknown): AuditEntry | null {
   return null;
 }
 
-/**
- * Escapes the coordinator lock held by a timer callback before re-entering the
- * actor. Calling `actor.run` while inside `TimerManager`'s enqueued task would
- * deadlock the per-junction FIFO queue.
- */
 function deferDispatch(
+  coordinator: JunctionCoordinator,
+  junctionId: string,
   dispatch: () => Promise<void>,
   after: () => Promise<void>,
   onError?: (error: unknown) => void,
@@ -603,6 +601,8 @@ function deferDispatch(
         }
       }
     })();
+    void coordinator.whenIdle(junctionId);
   }, 0);
 }
 
+export type { AuditHistoryItem, ControllerCommandRecord };

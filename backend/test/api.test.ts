@@ -31,10 +31,12 @@ describe("REST API", () => {
     runtime = createBackendRuntime({ repository });
     app = createApp({
       junctions: runtime.junctionService,
+      events: runtime.events,
     });
   });
 
   afterAll(async () => {
+    runtime.events.dispose();
     runtime.timers.dispose();
     await removeJunctions(client, CREATED_IDS);
     await client.$disconnect();

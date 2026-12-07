@@ -1,5 +1,6 @@
 import express, { type Express, type NextFunction, type Request, type RequestHandler, type Response } from "express";
 import { ZodError } from "zod";
+import type { JunctionEventHub } from "../application/junctionEventHub";
 import type { JunctionService } from "../application/junctionService";
 import { ControllerConflictError } from "../domain/controller";
 import { ManualOverrideConflictError } from "../domain/manual";
@@ -21,13 +22,9 @@ import {
 
 export interface AppDependencies {
   junctions: JunctionService;
+  events: JunctionEventHub;
 }
 
-/**
- * Builds the Express transport layer. Business logic belongs in the domain
- * engine; this layer only validates input, calls the application services, and
- * maps domain errors to HTTP status codes.
- */
 export function createApp(dependencies?: AppDependencies): Express {
   const app = express();
 
@@ -49,7 +46,7 @@ export function createApp(dependencies?: AppDependencies): Express {
 }
 
 function registerRoutes(app: Express, dependencies: AppDependencies): void {
-  const { junctions } = dependencies;
+  const { junctions, events } = dependencies;
 
   app.get(
     "/api/junctions",
@@ -67,6 +64,28 @@ function registerRoutes(app: Express, dependencies: AppDependencies): void {
         throw new JunctionNotFoundError(req.params.id);
       }
       res.status(200).json(snapshot);
+    }),
+  );
+
+  app.get(
+    "/api/junctions/:id/stream",
+    asyncHandler(async (req, res) => {
+      const snapshot = await junctions.getJunction(req.params.id);
+      if (snapshot === null) {
+        throw new JunctionNotFoundError(req.params.id);
+      }
+
+      req.socket.setTimeout(0);
+      res.status(200);
+      res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
+      res.setHeader("Cache-Control", "no-cache, no-transform");
+      res.setHeader("Connection", "keep-alive");
+      res.setHeader("X-Accel-Buffering", "no");
+      res.flushHeaders();
+
+      const unsubscribe = events.subscribe(req.params.id, res, snapshot);
+      req.on("close", unsubscribe);
+      res.on("close", unsubscribe);
     }),
   );
 
