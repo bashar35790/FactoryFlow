@@ -1,0 +1,124 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Junction {
+  id                     String    @id
+  name                   String    @unique
+  location_description   String?
+  mode                   String
+  desired_ns_signal      String
+  desired_ew_signal      String
+  actual_ns_signal       String
+  actual_ew_signal       String
+  transition_state       String
+  active_corridor        String?
+  target_corridor        String?
+  transition_deadline_at DateTime?
+  manual_corridor        String?
+  manual_expires_at      DateTime?
+  emergency_corridor     String?
+  controller_status      String
+  auto_ack               Boolean   @default(true)
+  ns_skipped_cycles      Int       @default(0)
+  ew_skipped_cycles      Int       @default(0)
+  yellow_duration_ms     Int       @default(5000)
+  all_red_duration_ms    Int       @default(2000)
+  ack_timeout_ms         Int       @default(3000)
+  manual_override_ttl_ms Int       @default(30000)
+  version                Int       @default(1)
+  created_at             DateTime  @default(now())
+  updated_at             DateTime  @updatedAt
+
+  queue_buckets           QueueBucket[]
+  telemetry_events        TelemetryEvent[]
+  vehicle_sequence_states VehicleSequenceState[]
+  controller_commands     ControllerCommand[]
+  audit_logs              AuditLog[]
+
+  @@map("junctions")
+}
+
+model QueueBucket {
+  id                String    @id
+  junction_id       String
+  direction         String
+  vehicle_type      String
+  count             Int       @default(0)
+  oldest_arrival_at DateTime?
+  last_served_at    DateTime?
+  junction          Junction  @relation(fields: [junction_id], references: [id], onDelete: Cascade)
+
+  @@unique([junction_id, direction, vehicle_type])
+  @@index([junction_id])
+  @@map("queue_buckets")
+}
+
+model TelemetryEvent {
+  event_id        String   @id
+  junction_id     String
+  direction       String
+  vehicle_id      String
+  vehicle_type    String
+  event_type      String
+  sequence_no     Int
+  event_timestamp DateTime
+  status          String
+  received_at     DateTime @default(now())
+  junction        Junction @relation(fields: [junction_id], references: [id])
+
+  @@index([junction_id, vehicle_id, sequence_no])
+  @@map("telemetry_events")
+}
+
+model VehicleSequenceState {
+  id                String   @id
+  junction_id       String
+  vehicle_id        String
+  last_sequence_no  Int
+  is_in_queue       Boolean  @default(false)
+  current_direction String?
+  updated_at        DateTime @updatedAt
+  junction          Junction @relation(fields: [junction_id], references: [id])
+
+  @@unique([junction_id, vehicle_id])
+  @@map("vehicle_sequence_state")
+}
+
+model ControllerCommand {
+  command_id        String    @id
+  junction_id       String
+  desired_ns_signal String
+  desired_ew_signal String
+  reason            String
+  status            String
+  issued_at         DateTime
+  ack_deadline_at   DateTime
+  responded_at      DateTime?
+  response_detail   String?
+  junction          Junction  @relation(fields: [junction_id], references: [id])
+
+  @@index([junction_id, status])
+  @@map("controller_commands")
+}
+
+model AuditLog {
+  id            Int      @id @default(autoincrement())
+  junction_id   String
+  event_type    String
+  direction     String?
+  mode          String
+  actor         String
+  summary       String
+  metadata_json String
+  created_at    DateTime @default(now())
+  junction      Junction @relation(fields: [junction_id], references: [id])
+
+  @@index([junction_id, event_type, direction, mode, created_at])
+  @@map("audit_logs")
+}
